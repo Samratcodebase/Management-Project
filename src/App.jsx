@@ -1,132 +1,339 @@
-import { useRef, useState } from "react";
-import { motion } from "framer-motion";
-import { Clock3, Sparkles } from "lucide-react";
-import "./App.css";
+import { useEffect, useRef, useState } from 'react'
+import './App.css'
 
-export default function App() {
-  const cardRef = useRef(null);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+const TIERS = [
+  { id: 'S', label: 'S', sub: 'Elite', color: '#f4c95d' },
+  { id: 'A', label: 'A', sub: 'Great', color: '#70d6a0' },
+  { id: 'B', label: 'B', sub: 'Good', color: '#77b7ed' },
+  { id: 'C', label: 'C', sub: 'Average', color: '#b39be8' },
+  { id: 'D', label: 'D', sub: 'Weak', color: '#f0a36f' },
+  { id: 'F', label: 'F', sub: 'Bottom', color: '#ed7b86' },
+]
 
-  const handleMouseMove = (e) => {
-    if (!cardRef.current) return;
+const STORAGE_KEY = 'tierforge-v1'
 
-    const rect = cardRef.current.getBoundingClientRect();
+function initials(name) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase()
+}
 
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
+function createId() {
+  return crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random())
+}
 
-    setTilt({
-      x: (0.5 - y) * 8,
-      y: (x - 0.5) * 8,
-    });
-  };
+function loadSavedList() {
+  try {
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null')
+    return data
+      ? {
+          title: data.title || 'My People Ranking',
+          people: Array.isArray(data.people) ? data.people : [],
+        }
+      : { title: 'My People Ranking', people: [] }
+  } catch {
+    return { title: 'My People Ranking', people: [] }
+  }
+}
 
-  const resetTilt = () => setTilt({ x: 0, y: 0 });
+function PersonCard({ person, onRemove, onPointerStart }) {
+  return (
+    <div
+      className="person"
+      draggable
+      data-person={person.id}
+      title="Drag to move"
+      onDragStart={(event) => {
+        event.dataTransfer.setData('text/plain', person.id)
+        event.dataTransfer.effectAllowed = 'move'
+        const card = event.currentTarget
+        requestAnimationFrame(() => card.classList.add('dragging'))
+      }}
+      onDragEnd={(event) => {
+        event.currentTarget.classList.remove('dragging')
+        document.querySelectorAll('.over').forEach((element) => element.classList.remove('over'))
+      }}
+      onPointerDown={(event) => onPointerStart(event, person.id)}
+    >
+      <button
+        className="remove-person"
+        type="button"
+        aria-label={`Remove ${person.name}`}
+        onClick={() => onRemove(person.id)}
+      >
+        ×
+      </button>
+      <div className="avatar">
+        {person.image ? (
+          <img src={person.image} alt="" onError={(event) => event.currentTarget.remove()} />
+        ) : (
+          initials(person.name)
+        )}
+      </div>
+      <div className="person-name">{person.name}</div>
+    </div>
+  )
+}
+
+function App() {
+  const [initialState] = useState(loadSavedList)
+  const [title, setTitle] = useState(initialState.title)
+  const [people, setPeople] = useState(initialState.people)
+  const [personName, setPersonName] = useState('')
+  const [personImage, setPersonImage] = useState('')
+  const [toastMessage, setToastMessage] = useState('')
+  const touchRef = useRef({ card: null, id: null, pointerId: null, startX: 0, startY: 0, moved: false })
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ title, people }))
+  }, [title, people])
+
+  useEffect(() => {
+    if (!toastMessage) return undefined
+    const timeout = window.setTimeout(() => setToastMessage(''), 1800)
+    return () => window.clearTimeout(timeout)
+  }, [toastMessage])
+
+  useEffect(() => {
+    const handlePointerMove = (event) => {
+      const touch = touchRef.current
+      if (!touch.card || event.pointerId !== touch.pointerId) return
+      if (Math.hypot(event.clientX - touch.startX, event.clientY - touch.startY) > 9) {
+        touch.moved = true
+        touch.card.classList.add('dragging')
+        const under = document.elementFromPoint(event.clientX, event.clientY)
+        const target = under?.closest('[data-tier]')
+        document.querySelectorAll('.over').forEach((element) => {
+          element.classList.toggle('over', element === target)
+        })
+      }
+    }
+
+    const handlePointerUp = (event) => {
+      const touch = touchRef.current
+      if (!touch.card || event.pointerId !== touch.pointerId) return
+      if (touch.moved) {
+        const under = document.elementFromPoint(event.clientX, event.clientY)
+        const target = under?.closest('[data-tier]')
+        if (target) {
+          const tier = target.dataset.tier === 'unranked' ? null : target.dataset.tier
+          setPeople((current) =>
+            current.map((person) => (person.id === touch.id ? { ...person, tier } : person)),
+          )
+        }
+      }
+      document.querySelectorAll('.over,.dragging').forEach((element) =>
+        element.classList.remove('over', 'dragging'),
+      )
+      touchRef.current = { card: null, id: null, pointerId: null, startX: 0, startY: 0, moved: false }
+    }
+
+    document.addEventListener('pointermove', handlePointerMove)
+    document.addEventListener('pointerup', handlePointerUp)
+    return () => {
+      document.removeEventListener('pointermove', handlePointerMove)
+      document.removeEventListener('pointerup', handlePointerUp)
+    }
+  }, [])
+
+  const showToast = (message) => setToastMessage(message)
+
+  const addPerson = () => {
+    const name = personName.trim()
+    if (!name) {
+      document.querySelector('#personName')?.focus()
+      return
+    }
+    setPeople((current) => [
+      ...current,
+      { id: createId(), name, image: personImage.trim(), tier: null },
+    ])
+    setPersonName('')
+    setPersonImage('')
+  }
+
+  const handleDrop = (event, tier) => {
+    event.preventDefault()
+    const id = event.dataTransfer.getData('text/plain')
+    if (id) {
+      setPeople((current) =>
+        current.map((person) => (person.id === id ? { ...person, tier } : person)),
+      )
+    }
+  }
+
+  const handlePointerStart = (event, personId) => {
+    if (event.pointerType === 'mouse') return
+    touchRef.current = {
+      card: event.currentTarget,
+      id: personId,
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      moved: false,
+    }
+  }
+
+  const resetList = () => {
+    if (!window.confirm('Move everyone back to Unranked?')) return
+    setPeople((current) => current.map((person) => ({ ...person, tier: null })))
+    showToast('Everyone moved to Unranked')
+  }
+
+  const shareList = async () => {
+    const payload = {
+      title,
+      tiers: TIERS.map((tier) => ({
+        tier: tier.id,
+        people: people.filter((person) => person.tier === tier.id).map((person) => person.name),
+      })),
+      unranked: people.filter((person) => !person.tier).map((person) => person.name),
+    }
+    const text = JSON.stringify(payload, null, 2)
+    try {
+      await navigator.clipboard.writeText(text)
+      showToast('Ranking data copied to clipboard')
+    } catch {
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      document.body.append(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      textarea.remove()
+      showToast('Ranking data copied')
+    }
+  }
+
+  const rankedCount = people.filter((person) => person.tier).length
 
   return (
-    <main className="page">
-      <div className="ambient ambient-one" />
-      <div className="ambient ambient-two" />
+    <div className="app">
+      <header className="top">
+        <div className="brand">
+          <div className="logo">T</div>
+          <div>
+            <div className="eyebrow">Build your ranking</div>
+            <h1>TierForge</h1>
+          </div>
+        </div>
+        <div className="top-actions">
+          <button className="ghost" type="button" onClick={resetList}>Reset list</button>
+          <button type="button" onClick={() => window.print()}>Export PNG</button>
+          <button className="primary" type="button" onClick={shareList}>Share / Copy</button>
+        </div>
+      </header>
 
-      <motion.section
-        ref={cardRef}
-        className="glass-card"
-        onMouseMove={handleMouseMove}
-        onMouseLeave={resetTilt}
-        initial={{ opacity: 0, y: 40, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.9, ease: "easeOut" }}
-        style={{
-          transform: `perspective(1200px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
-        }}
-      >
-        <div className="glass-shine" />
+      <section className="hero">
+        <div>
+          <div className="eyebrow">Your tier list</div>
+          <h2>
+            <input
+              className="list-title"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              aria-label="Tier list title"
+            />
+          </h2>
+          <p>Add people, then drag them into the tier where they belong.</p>
+        </div>
+        <div className="stats">
+          <span><strong>{people.length}</strong> people</span>
+          <span><strong>{rankedCount}</strong> ranked</span>
+        </div>
+      </section>
 
-        <div className="jar-section">
-          <motion.div
-            className="jar-scene"
-            animate={{ y: [0, -12, 0], rotateZ: [-2, 2, -2] }}
-            transition={{
-              duration: 5,
-              repeat: Infinity,
-              ease: "easeInOut",
-            }}
-          >
-            <div className="spoon">
-              <div className="spoon-handle" />
-              <div className="spoon-head" />
-              <div className="ghee-drop" />
-            </div>
+      <section className="panel">
+        <div className="editor">
+          <div className="add-fields">
+            <input
+              id="personName"
+              maxLength={32}
+              value={personName}
+              onChange={(event) => setPersonName(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && addPerson()}
+              placeholder="Enter a person's name…"
+              aria-label="Person name"
+            />
+            <input
+              type="url"
+              value={personImage}
+              onChange={(event) => setPersonImage(event.target.value)}
+              onKeyDown={(event) => event.key === 'Enter' && addPerson()}
+              placeholder="Optional image URL (https://…)"
+              aria-label="Optional image URL"
+            />
+          </div>
+          <button className="primary" type="button" onClick={addPerson}>＋ Add person</button>
+        </div>
 
-            <div className="jar-lid" />
-
-            <div className="jar">
-              <div className="jar-neck" />
-              <div className="jar-glass">
-                <div className="ghee-liquid">
-                  <div className="liquid-shine" />
+        <div className="tier-list">
+          {TIERS.map((tier) => {
+            const tierPeople = people.filter((person) => person.tier === tier.id)
+            return (
+              <div
+                className="tier"
+                data-tier={tier.id}
+                key={tier.id}
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  document.querySelectorAll('.over').forEach((element) => element.classList.remove('over'))
+                  event.currentTarget.classList.add('over')
+                }}
+                onDrop={(event) => handleDrop(event, tier.id)}
+              >
+                <div className="tier-label" style={{ background: tier.color }}>
+                  {tier.label}<small>{tier.sub}</small>
                 </div>
-                <div className="jar-label">Ghee</div>
-                <div className="jar-reflection" />
+                <div className="tier-content">
+                  {tierPeople.length ? tierPeople.map((person) => (
+                    <PersonCard
+                      key={person.id}
+                      person={person}
+                      onRemove={(id) => setPeople((current) => current.filter((item) => item.id !== id))}
+                      onPointerStart={handlePointerStart}
+                    />
+                  )) : <span className="empty">Drop people here</span>}
+                </div>
               </div>
-            </div>
-
-            <div className="jar-shadow" />
-            <div className="jar-glow" />
-          </motion.div>
+            )
+          })}
         </div>
 
-        <div className="content-section">
-          <div className="status">
-            <span className="status-dot" />
-            TEMPORARILY UNAVAILABLE
-          </div>
-
-          <h1>
-            Owner is out for
-            <span>Ghee Refill!</span>
-          </h1>
-
-          <p className="description">
-            Our owner has temporarily stepped away to refill the Ghee. We're
-            waiting for their return.
-          </p>
-
-          <motion.div
-            className="waiting-pill"
-            animate={{ opacity: [0.75, 1, 0.75] }}
-            transition={{ duration: 2, repeat: Infinity }}
-          >
-            <div className="loading-dots">
-              <span />
-              <span />
-              <span />
-            </div>
-            <strong>Please wait patiently!</strong>
-          </motion.div>
-
-          <p className="tagline">
-            Good things take time.
-            <br />
-            Especially fresh Ghee.
-          </p>
-
-          <div className="footer-message">
-            <Clock3 size={19} />
-            <span>We'll be back soon.</span>
-          </div>
+        <div className="subhead">
+          <h3>Unranked people</h3>
+          <span>Drag these into a tier</span>
         </div>
-
-        <div className="corner-icon">
-          <Sparkles size={19} />
+        <div
+          className="unranked"
+          data-tier="unranked"
+          onDragOver={(event) => {
+            event.preventDefault()
+            document.querySelectorAll('.over').forEach((element) => element.classList.remove('over'))
+            event.currentTarget.classList.add('over')
+          }}
+          onDrop={(event) => handleDrop(event, null)}
+        >
+          {people.filter((person) => !person.tier).length
+            ? people.filter((person) => !person.tier).map((person) => (
+                <PersonCard
+                  key={person.id}
+                  person={person}
+                  onRemove={(id) => setPeople((current) => current.filter((item) => item.id !== id))}
+                  onPointerStart={handlePointerStart}
+                />
+              ))
+            : <span className="empty">New people will appear here.</span>}
         </div>
-      </motion.section>
-
-      <div className="bottom-note">
-        <span>MADE WITH</span>
-        <span className="heart">♥</span>
-        <span>AND A LITTLE BIT OF GHEE</span>
-      </div>
-    </main>
-  );
+        <div className="hint">Tip: On desktop, drag a person between rows. On touch screens, press and hold a person, then drag it to a tier.</div>
+      </section>
+      <div className="footer">TierForge · Your list is saved automatically in this browser.</div>
+      <div className={`toast${toastMessage ? ' show' : ''}`}>{toastMessage}</div>
+    </div>
+  )
 }
+
+export default App
