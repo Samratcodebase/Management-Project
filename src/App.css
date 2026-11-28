@@ -65,7 +65,6 @@ button.danger { color: #ffb3b3; }
 .person:hover .remove-person { opacity: 1; }
 
 .editor { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-bottom: 14px; }
-.editor-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .add-fields { display: flex; gap: 8px; }
 .add-fields input { min-width: 0; flex: 1; background: #0e1729; border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px; color: var(--text); outline: none; }
 .add-fields input:focus { border-color: #8b9cff; }
