@@ -10,7 +10,52 @@ const TIERS = [
   { id: 'F', label: 'F', sub: 'Bottom', color: '#ed7b86' },
 ]
 
-const STORAGE_KEY = 'tierforge-v1'
+const BOYS = [
+  'Veer',
+  'Soumyarup',
+  'Debayan',
+  'Marrof',
+  'Navo',
+  'Samrat',
+  'Asif',
+  'Swatik',
+  'Biswarup',
+  'Devendra',
+  'Rayan',
+  'Suraj',
+  'Vivek',
+  'Harjit',
+  'pritam',
+  'kanai',
+  'Debojyoti',
+  'Krishna',
+  'Rehan',
+  'Rohit',
+  'kshitij',
+  'Rajarshi',
+  'Dipanjan',
+  'Anshu ( CS )',
+  'Abhinav',
+  'Ankit',
+  'Rony',
+]
+
+const GIRLS = [
+  'Shreya',
+  'Koyel',
+  'Sheuli',
+  'Srija',
+  'Aajabithi',
+  'Trishna',
+  'Anjali',
+  'Sagnika',
+  'Pallavi',
+  'Sreyoshi',
+  'Nilanjana',
+  'Tanvi',
+]
+
+const STORAGE_KEY = 'MateRank-v2'
 
 function initials(name) {
   return name
@@ -84,7 +129,6 @@ function App() {
   const [title, setTitle] = useState(initialState.title)
   const [people, setPeople] = useState(initialState.people)
   const [personName, setPersonName] = useState('')
-  const [personImage, setPersonImage] = useState('')
   const [toastMessage, setToastMessage] = useState('')
   const touchRef = useRef({ card: null, id: null, pointerId: null, startX: 0, startY: 0, moved: false })
 
@@ -150,10 +194,26 @@ function App() {
     }
     setPeople((current) => [
       ...current,
-      { id: createId(), name, image: personImage.trim(), tier: null },
+      { id: createId(), name, image: '', tier: null },
     ])
     setPersonName('')
-    setPersonImage('')
+  }
+
+  const loadRoster = (names, removeNames = []) => {
+    const included = new Set(names.map((name) => name.trim().toLowerCase()))
+    const excluded = new Set(removeNames.map((name) => name.trim().toLowerCase()))
+    setPeople((current) => {
+      const retained = current
+        .filter((person) => !excluded.has(person.name.trim().toLowerCase()))
+        .map((person) =>
+          included.has(person.name.trim().toLowerCase()) ? { ...person, tier: null } : person,
+        )
+      const existing = new Set(retained.map((person) => person.name.trim().toLowerCase()))
+      const newPeople = names
+        .filter((name) => !existing.has(name.trim().toLowerCase()))
+        .map((name) => ({ id: createId(), name, image: '', tier: null }))
+      return [...retained, ...newPeople]
+    })
   }
 
   const handleDrop = (event, tier) => {
@@ -217,7 +277,7 @@ function App() {
           <div className="logo">T</div>
           <div>
             <div className="eyebrow">Build your ranking</div>
-            <h1>TierForge</h1>
+            <h1>MateRank</h1>
           </div>
         </div>
         <div className="top-actions">
@@ -258,16 +318,13 @@ function App() {
               placeholder="Enter a person's name…"
               aria-label="Person name"
             />
-            <input
-              type="url"
-              value={personImage}
-              onChange={(event) => setPersonImage(event.target.value)}
-              onKeyDown={(event) => event.key === 'Enter' && addPerson()}
-              placeholder="Optional image URL (https://…)"
-              aria-label="Optional image URL"
-            />
+            <button className="primary" type="button" onClick={addPerson}>＋ Add person</button>
+            <div className="roster-actions" aria-label="Load preset rosters">
+              <button type="button" onClick={() => loadRoster([...BOYS, ...GIRLS])}>Load Both</button>
+              <button type="button" onClick={() => loadRoster(BOYS, GIRLS)}>Load Boys</button>
+              <button type="button" onClick={() => loadRoster(GIRLS, BOYS)}>Load Girls</button>
+            </div>
           </div>
-          <button className="primary" type="button" onClick={addPerson}>＋ Add person</button>
         </div>
 
         <div className="tier-list">
