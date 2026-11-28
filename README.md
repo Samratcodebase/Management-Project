@@ -1,16 +1,27 @@
-# React + Vite
+# MateRank
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+MateRank is a Vite/React tier-ranking app with an Express, MongoDB, and Mongoose backend.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Install Node.js 20.19+ and MongoDB, or create a MongoDB Atlas database.
+2. Copy `.env.example` to `.env` and set `MONGODB_URI`, a random `JWT_SECRET` of at least 32 characters, and an admin username and password of at least 12 characters.
+3. Install dependencies with `npm install`.
+4. Start the frontend and backend together with `npm run dev`.
 
-## React Compiler
+The backend listens on port 3000. The frontend is at the Vite URL, `/MateRank` is gated by the live setting, and `/admin` is the admin panel. MateRank starts OFF. The first API request creates the configured admin account and the default OFF setting in MongoDB.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## API
 
-## Expanding the Oxlint configuration
+- `GET /api/status` — public live status.
+- `POST /api/admin/login` — authenticate with the configured admin credentials.
+- `GET /api/admin/session` — check the admin session.
+- `GET /api/admin/live` — read the live flag (admin only).
+- `PATCH /api/admin/live` — set `{ "live": true }` or `{ "live": false }` (admin only).
+- `POST /api/admin/logout` — clear the admin session.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The admin session is held in an HTTP-only, same-site cookie. Login attempts are rate-limited.
+
+## Vercel deployment
+
+Add `MONGODB_URI`, `JWT_SECRET`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` to the Vercel project's environment variables for every environment you use, then redeploy. Configure MongoDB Atlas network access to allow the deployment to connect. The `/api` function uses the same Express app as local development; `/admin` is served by the React client, and the `/MateRank` client route displays the no-such-page response while the live flag is OFF.

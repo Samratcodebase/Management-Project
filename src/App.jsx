@@ -8,6 +8,52 @@ const TIERS = [
   { id: 'C', label: 'C', sub: 'Average', color: '#b39be8' },
   { id: 'D', label: 'D', sub: 'Weak', color: '#f0a36f' },
   { id: 'F', label: 'F', sub: 'Bottom', color: '#ed7b86' },
+
+]
+
+const BOYS = [
+  'Veer',
+  'Soumyarup',
+  'Debayan',
+  'Marrof',
+  'Navo',
+  'Samrat',
+  'Asif',
+  'Swatik',
+  'Biswarup',
+  'Devendra',
+  'Rayan',
+  'Suraj',
+  'Vivek',
+  'Harjit',
+  'pritam',
+  'kanai',
+  'Debojyoti',
+  'Krishna',
+  'Rehan',
+  'Rohit',
+  'kshitij',
+  'Rajarshi',
+  'Dipanjan',
+  'Anshu ( CS )',
+  'Abhinav',
+  'Ankit',
+  'Rony',
+]
+
+const GIRLS = [
+  'Shreya',
+  'Koyel',
+  'Sheuli',
+  'Srija',
+  'Aajabithi',
+  'Trishna',
+  'Anjali',
+  'Sagnika',
+  'Pallavi',
+  'Sreyoshi',
+  'Nilanjana',
+  'Tanvi',
 ]
 
 const STORAGE_KEY = 'tierforge-v1'
@@ -156,6 +202,26 @@ function App() {
     setPersonImage('')
   }
 
+  const loadPeople = (preset, otherPreset, label) => {
+    setPeople((current) => {
+      const presetNames = new Set(preset.map((name) => name.trim().toLowerCase()))
+      const otherNames = new Set(otherPreset.map((name) => name.trim().toLowerCase()))
+      const remainingPeople = current
+        .filter((person) => !otherNames.has(person.name.trim().toLowerCase()))
+        .map((person) =>
+          presetNames.has(person.name.trim().toLowerCase()) ? { ...person, tier: null } : person,
+        )
+      const existingNames = new Set(remainingPeople.map((person) => person.name.trim().toLowerCase()))
+      return [
+        ...remainingPeople,
+        ...preset
+          .filter((name) => !existingNames.has(name.trim().toLowerCase()))
+          .map((name) => ({ id: createId(), name, image: '', tier: null })),
+      ]
+    })
+    showToast(`${label} loaded to Unranked`)
+  }
+
   const handleDrop = (event, tier) => {
     event.preventDefault()
     const id = event.dataTransfer.getData('text/plain')
@@ -217,7 +283,7 @@ function App() {
           <div className="logo">T</div>
           <div>
             <div className="eyebrow">Build your ranking</div>
-            <h1>TierForge</h1>
+            <h1>MateRank</h1>
           </div>
         </div>
         <div className="top-actions">
@@ -267,7 +333,12 @@ function App() {
               aria-label="Optional image URL"
             />
           </div>
-          <button className="primary" type="button" onClick={addPerson}>＋ Add person</button>
+          <div className="editor-actions">
+            <button className="primary" type="button" onClick={addPerson}>＋ Add person</button>
+            <button type="button" onClick={() => loadPeople(BOYS, GIRLS, 'Boys')}>Load Boys</button>
+            <button type="button" onClick={() => loadPeople(GIRLS, BOYS, 'Girls')}>Load Girls</button>
+            <button type="button" onClick={() => loadPeople([...BOYS, ...GIRLS], [], 'Everyone')}>Load Both</button>
+          </div>
         </div>
 
         <div className="tier-list">
@@ -330,7 +401,7 @@ function App() {
         </div>
         <div className="hint">Tip: On desktop, drag a person between rows. On touch screens, press and hold a person, then drag it to a tier.</div>
       </section>
-      <div className="footer">TierForge · Your list is saved automatically in this browser.</div>
+      <div className="footer">MateRank · Your list is saved automatically in this browser.</div>
       <div className={`toast${toastMessage ? ' show' : ''}`}>{toastMessage}</div>
     </div>
   )
