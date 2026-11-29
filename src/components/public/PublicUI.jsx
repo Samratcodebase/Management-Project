@@ -32,6 +32,10 @@ export function PublicUI() {
   }, [accessAttempt])
 
   useEffect(() => {
+    document.title = publicAccess === 'available' ? 'MateRank' : 'Site unavailable'
+  }, [publicAccess])
+
+  useEffect(() => {
     if (!toast) return undefined
     const timeout = window.setTimeout(() => setToast(''), 2200)
     return () => window.clearTimeout(timeout)
@@ -160,15 +164,13 @@ export function PublicUI() {
     return (
       <main className="public-access-page">
         <section className="public-access-card">
-          <div className="logo">T</div>
-          <div className="eyebrow">MateRank</div>
-          <h1>{publicAccess === 'checking' ? 'Checking availability' : publicAccess === 'disabled' ? 'Taking a break' : 'Unable to load MateRank'}</h1>
+          <h1>{publicAccess === 'checking' ? 'Checking availability' : 'Site unavailable'}</h1>
           <p>
             {publicAccess === 'checking'
-              ? 'Just a moment while we check whether ranking is available.'
+              ? 'Please wait while availability is being checked.'
               : publicAccess === 'disabled'
-                ? 'MateRank is currently unavailable. Please check back later.'
-                : 'We couldn’t verify MateRank availability. Please try again.'}
+                ? 'This site is temporarily unavailable. Please try again later.'
+                : 'This site could not be loaded. Please try again.'}
           </p>
           {publicAccess === 'checking' ? <div className="access-spinner" aria-label="Loading" /> : (
             <button type="button" className="primary" onClick={() => {
